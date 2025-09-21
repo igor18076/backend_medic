@@ -1,0 +1,37 @@
+# Dockerfile.test
+FROM python:3.11-slim
+
+# Устанавливаем системные зависимости для тестирования
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    libpq-dev \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Создаем рабочую директорию
+WORKDIR /app
+
+# Копируем файлы зависимостей
+COPY requirements.txt .
+COPY test_requirements.txt .
+
+# Устанавливаем зависимости
+RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r test_requirements.txt
+
+# Копируем код приложения
+COPY . .
+
+# Создаем директории для тестов
+RUN mkdir -p /app/uploads /app/test-results /app/htmlcov
+
+# Устанавливаем переменные окружения
+ENV PYTHONPATH=/app
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV TESTING=true
+
+# Команда по умолчанию для запуска тестов
+CMD ["pytest", "tests/", "-v", "--cov=app", "--cov-report=html:/app/htmlcov", "--cov-report=term"]
