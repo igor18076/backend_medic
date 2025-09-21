@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Medical Web Service"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
+    ENVIRONMENT: str = "development"  # Добавлено
     
     # База данных
     DATABASE_URL: str = "postgresql://postgres:password@localhost:5432/medical_db"

@@ -22,14 +22,16 @@ COPY . .
 
 # Создаем директорию для загрузок
 RUN mkdir -p uploads
+RUN chmod 755 uploads
 
 # Устанавливаем переменные окружения
 ENV PYTHONPATH=/app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV ENVIRONMENT=production  
 
 # Экспонируем порт
 EXPOSE 8000
 
 # Команда по умолчанию
-CMD ["python", "-m", "uvicorn", "app.simple_main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

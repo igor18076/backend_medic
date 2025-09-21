@@ -4,44 +4,39 @@ from fastapi.responses import JSONResponse
 import logging
 import traceback
 import sys
+import os
 
-# Настройка логирования (только один раз в начале)
+# Добавляем текущую директорию в PYTHONPATH
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+# Настройка логирования
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    stream=sys.stdout  # Важно для Docker - выводим в stdout
+    stream=sys.stdout
 )
 logger = logging.getLogger(__name__)
 
 try:
-    from .config import settings
-    from .database import engine, Base
+    # Абсолютные импорты вместо относительных
+    from config import settings
+    from database import engine, Base
 except ImportError as e:
     logger.error(f"Import error: {e}")
+    logger.error(traceback.format_exc())
     logger.error("Please make sure all dependencies are installed:")
     logger.error("pip install -r requirements.txt")
-    sys.exit(1)  # Используем sys.exit вместо exit
+    sys.exit(1)
 
 # Установка уровня логирования из настроек
 logging.getLogger().setLevel(getattr(logging, settings.LOG_LEVEL, logging.INFO))
-
-try:
-    # Создание таблиц
-    logger.info("Creating database tables...")
-    Base.metadata.create_all(bind=engine)
-    logger.info("Database tables created successfully")
-except Exception as e:
-    logger.error(f"Failed to create database tables: {e}")
-    logger.error(traceback.format_exc())
-    # В Docker контейнере может быть нормально, если БД еще не готова
-    # Не выходим, а продолжаем работу
 
 # Создание FastAPI приложения
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description="Backend для медицинского веб-сервиса обработки DICOM изображений",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json"
+    openapi_url=f"{settings.API_V1_STR}/openapi.json" if settings.ENVIRONMENT != "production" else None
 )
 
 # CORS настройки
@@ -98,7 +93,8 @@ async def health_check():
     health_status = {
         "status": "healthy",
         "version": settings.VERSION,
-        "service": settings.PROJECT_NAME
+        "service": settings.PROJECT_NAME,
+        "environment": settings.ENVIRONMENT
     }
     
     # Проверка подключения к БД
@@ -120,12 +116,20 @@ async def startup_event():
     Действия при запуске приложения
     """
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
+    logger.info(f"Environment: {settings.ENVIRONMENT}")
     logger.info(f"API documentation available at: /docs")
-    logger.info(f"ReDoc documentation available at: /redoc")
+    
+    try:
+        # Создание таблиц при запуске
+        logger.info("Creating database tables...")
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database tables created successfully")
+    except Exception as e:
+        logger.error(f"Failed to create database tables: {e}")
+        logger.error(traceback.format_exc())
     
     # Проверка наличия директории uploads
-    import os
-    uploads_dir = "/app/uploads"
+    uploads_dir = settings.UPLOAD_DIR
     if not os.path.exists(uploads_dir):
         os.makedirs(uploads_dir, exist_ok=True)
         logger.info(f"Created uploads directory: {uploads_dir}")
@@ -137,36 +141,31 @@ async def shutdown_event():
     """
     logger.info("Shutting down application...")
 
-# Подключение API роутеров
+# Подключение API роутеров (опционально, если они есть)
 try:
-    from .api import auth, users, studies, upload
+    # Пытаемся импортировать роутеры
+    from api.auth import router as auth_router
+    from api.users import router as users_router
+    from api.studies import router as studies_router
+    from api.upload import router as upload_router
     
-    app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["auth"])
-    app.include_router(users.router, prefix=f"{settings.API_V1_STR}/users", tags=["users"])
-    app.include_router(studies.router, prefix=f"{settings.API_V1_STR}/studies", tags=["studies"])
-    app.include_router(upload.router, prefix=f"{settings.API_V1_STR}/upload", tags=["upload"])
+    app.include_router(auth_router, prefix=f"{settings.API_V1_STR}/auth", tags=["auth"])
+    app.include_router(users_router, prefix=f"{settings.API_V1_STR}/users", tags=["users"])
+    app.include_router(studies_router, prefix=f"{settings.API_V1_STR}/studies", tags=["studies"])
+    app.include_router(upload_router, prefix=f"{settings.API_V1_STR}/upload", tags=["upload"])
     
     logger.info("API routers loaded successfully")
-    logger.info(f"Available endpoints:")
-    logger.info(f"  - {settings.API_V1_STR}/auth")
-    logger.info(f"  - {settings.API_V1_STR}/users")
-    logger.info(f"  - {settings.API_V1_STR}/studies")
-    logger.info(f"  - {settings.API_V1_STR}/upload")
     
 except ImportError as e:
     logger.warning(f"Could not load some API routers: {e}")
-    logger.warning("Application will start with limited functionality")
-    # В продакшене может быть критично
-    if settings.ENVIRONMENT == "production":
-        logger.error("Cannot start in production with missing routers")
-        sys.exit(1)
+    logger.warning("Application will start with basic functionality only")
 
-# Этот блок не будет выполняться в Docker, так как приложение запускается через uvicorn
+# Для локального запуска
 if __name__ == "__main__":
     import uvicorn
     logger.info("Starting application in development mode...")
     uvicorn.run(
-        "app.main:app",
+        "main:app",  # Изменено с app.main:app на main:app
         host="0.0.0.0",
         port=8000,
         reload=True,

@@ -30,3 +30,44 @@ httpx==0.25.2
 # Разработка и тестирование
 pytest==7.4.3
 pytest-asyncio==0.21.1
+
+
+# test_requirements.txt
+# Основные зависимости для тестирования
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-cov>=4.1.0
+pytest-mock>=3.11.1
+pytest-timeout>=2.1.0
+pytest-xdist>=3.3.1  # Для параллельного запуска тестов
+
+# HTTP клиент для тестирования
+httpx>=0.24.1
+
+# Мокирование и фикстуры
+faker>=19.2.0
+factory-boy>=3.3.0
+freezegun>=1.2.2  # Для работы с временем в тестах
+
+# Работа с изображениями для тестов
+pillow>=10.0.0
+pydicom>=2.4.0
+numpy>=1.24.0
+
+# База данных для тестов
+sqlalchemy>=2.0.0
+databases>=0.8.0
+
+# Утилиты
+python-multipart>=0.0.6  # Для загрузки файлов
+aiofiles>=23.1.0  # Асинхронная работа с файлами
+
+# Линтинг и форматирование (опционально)
+black>=23.7.0
+flake8>=6.0.0
+mypy>=1.4.1
+isort>=5.12.0
+
+# Security testing
+bandit>=1.7.5
+safety>=2.3.5
